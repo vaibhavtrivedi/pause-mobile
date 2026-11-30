@@ -13,6 +13,16 @@ import {
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient as SvgGradient,
+  Path,
+  Stop,
+} from "react-native-svg";
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   BREATHING_TECHNIQUES,
@@ -31,6 +41,7 @@ import {
 import { applyAudioPreferences, AudioEffects } from "../lib/audio";
 
 import type { ColorValue } from "react-native";
+
 
 type Phase = "inhale" | "holdIn" | "exhale" | "holdOut";
 
@@ -68,23 +79,24 @@ const THEMES: Record<
   }
 > = {
   energy: {
-    background: ["#050E20", "#0B1D38", "#142B49"],
-    primary: "#416FAE",
-    secondary: "#83B9F5",
-    core: "#D9EDFF",
-    glow: "#77B9FF",
-    particle: "#C5E5FF",
-    label: "LIVING ENERGY",
+    // Orbital Ring
+    background: ["#050D1D", "#101F3B", "#172D4D"],
+    primary: "#4B91C9",
+    secondary: "#8BD8F5",
+    core: "#F0FCFF",
+    glow: "#65CFFF",
+    particle: "#C5F2FF",
+    label: "ORBITAL RING",
   },
 
   aurora: {
-    background: ["#091528", "#102E3E", "#172C4D"],
-    primary: "#387E86",
-    secondary: "#75C9B1",
-    core: "#D0FFE9",
-    glow: "#5CE2C1",
-    particle: "#B5FFE8",
-    label: "AURORA",
+    background: ["#100B35", "#24145B", "#42206F"],
+    primary: "#A66DC5",
+    secondary: "#F0A9D5",
+    core: "#FFF0D9",
+    glow: "#E99BD7",
+    particle: "#FFD5F0",
+    label: "BREATHING LOTUS",
   },
 
   ripple: {
@@ -118,6 +130,85 @@ const PARTICLES = [
   { x: 0, y: -125, size: 4 },
   { x: 130, y: -30, size: 3 },
 ];
+
+type LotusPetalProps = {
+  path: string;
+  gradientId: string;
+  transform: any;
+  fillStart?: string;
+  fillMiddle?: string;
+  fillEnd?: string;
+  stroke?: string;
+  opacity?: number;
+};
+
+function LotusPetal({
+  path,
+  gradientId,
+  transform,
+  fillStart = "#F8D9FF",
+  fillMiddle = "#A77BFF",
+  fillEnd = "#6845D8",
+  stroke = "#F4D5FF",
+  opacity = 1,
+}: LotusPetalProps) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        width: 280,
+        height: 280,
+        alignItems: "center",
+        justifyContent: "center",
+        transform,
+      }}
+    >
+      <Svg width={280} height={280} viewBox="0 0 280 280">
+        <Defs>
+          <SvgGradient
+            id={gradientId}
+            x1="0"
+            y1="0"
+            x2="1"
+            y2="1"
+          >
+            <Stop offset="0" stopColor={fillStart} stopOpacity="0.98" />
+            <Stop offset="0.48" stopColor={fillMiddle} stopOpacity="0.85" />
+            <Stop offset="1" stopColor={fillEnd} stopOpacity="0.72" />
+          </SvgGradient>
+        </Defs>
+
+        {/* Soft shadow beneath the petal */}
+        <Path
+          d={path}
+          fill="#32145F"
+          opacity={0.22}
+          transform="translate(0 5)"
+        />
+
+        <Path
+          d={path}
+          fill={`url(#${gradientId})`}
+          stroke={stroke}
+          strokeWidth={2}
+          opacity={opacity}
+          strokeLinejoin="round"
+        />
+
+        {/* Delicate luminous highlight */}
+        <Path
+          d={path}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth={1.4}
+          opacity={0.38}
+          transform="translate(-1 -1)"
+        />
+      </Svg>
+    </Animated.View>
+  );
+}
 
 export default function Breathing() {
   // ========================================
@@ -224,6 +315,54 @@ export default function Breathing() {
   const scale = useRef(new Animated.Value(0.82)).current;
   const glow = useRef(new Animated.Value(0.25)).current;
   const particleMotion = useRef(new Animated.Value(0)).current;
+  const particleOpacity = particleMotion.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.45, 1, 0.45],
+  });
+  // One shared breathing value drives independent petal movements.
+  const petalOpen = useRef(new Animated.Value(0.72)).current;
+
+  const topPetalScale = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: [0.88, 1.08],
+  });
+
+  const leftPetalScale = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: [0.92, 1.08],
+  });
+
+  const rightPetalScale = leftPetalScale;
+
+  const leftPetalRotation = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: ["-2deg", "-11deg"],
+  });
+
+  const rightPetalRotation = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: ["2deg", "11deg"],
+  });
+
+  const middleLeftRotation = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: ["-1deg", "-7deg"],
+  });
+
+  const middleRightRotation = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: ["1deg", "7deg"],
+  });
+
+  const frontPetalScale = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: [0.94, 1.06],
+  });
+
+  const bottomPetalScale = petalOpen.interpolate({
+    inputRange: [0.72, 1],
+    outputRange: [0.92, 1.06],
+  });
 
   const cycle = useRef<Animated.CompositeAnimation | null>(null);
 
@@ -400,6 +539,7 @@ export default function Breathing() {
     scale.setValue(0.82);
     glow.setValue(0.25);
     particleMotion.setValue(0);
+    petalOpen.setValue(0.72);
 
     runningRef.current = true;
     finishedRef.current = false;
@@ -473,6 +613,17 @@ export default function Breathing() {
           : 0.25;
 
     const toGlow = isInhale ? 0.9 : isExhale ? 0.25 : fromGlow;
+    const fromPetalOpen = isInhale
+      ? 0.72 + animationProgress * 0.28
+      : isExhale
+        ? 1 - animationProgress * 0.28
+        : phase === "holdIn"
+          ? 1
+          : 0.72;
+
+    const toPetalOpen = isInhale ? 1 : isExhale ? 0.72 : fromPetalOpen;
+
+    petalOpen.setValue(fromPetalOpen);
 
     scale.setValue(fromScale);
     glow.setValue(fromGlow);
@@ -495,6 +646,12 @@ export default function Breathing() {
 
       Animated.timing(glow, {
         toValue: toGlow,
+        duration: remainingDuration,
+        easing: isHold ? Easing.linear : Easing.inOut(Easing.ease),
+        useNativeDriver: true,
+      }),
+      Animated.timing(petalOpen, {
+        toValue: toPetalOpen,
         duration: remainingDuration,
         easing: isHold ? Easing.linear : Easing.inOut(Easing.ease),
         useNativeDriver: true,
@@ -542,6 +699,7 @@ export default function Breathing() {
     particleMotion,
     getPhaseDuration,
     getNextPhase,
+    petalOpen,
   ]);
 
   // ========================================
@@ -621,7 +779,7 @@ export default function Breathing() {
       currentPhase !== lastPhase.current &&
       preferences.hapticsEnabled
     ) {
-      Haptics.selectionAsync().catch(() => {});
+      Haptics.selectionAsync().catch(() => { });
     }
 
     lastPhase.current = currentPhase;
@@ -663,7 +821,7 @@ export default function Breathing() {
     phaseStartedAtRef.current = 0;
 
     particleMotion.setValue(0);
-
+    petalOpen.setValue(0.72);
     lastPhase.current = "inhale";
     completionPlayed.current = false;
 
@@ -693,6 +851,35 @@ export default function Breathing() {
       particleMotion.stopAnimation();
     };
   }, [stopAnimation, particleMotion]);
+
+  useEffect(() => {
+    if (preferences.orbTheme !== "aurora") return;
+
+    const shimmer = Animated.loop(
+      Animated.sequence([
+        Animated.timing(particleMotion, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false,
+        }),
+        Animated.timing(particleMotion, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: false,
+        }),
+      ]),
+    );
+
+    shimmer.start();
+
+    return () => {
+      shimmer.stop();
+      particleMotion.stopAnimation();
+      particleMotion.setValue(0);
+    };
+  }, [preferences.orbTheme, particleMotion]);
 
   // ========================================
   // DISPLAY VALUES
@@ -870,18 +1057,18 @@ export default function Breathing() {
                       opacity: preferences.reducedMotion
                         ? 0.5
                         : particleMotion.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0.2, 1],
-                          }),
+                          inputRange: [0, 1],
+                          outputRange: [0.2, 1],
+                        }),
                       transform: [
                         { translateX: particle.x },
                         {
                           translateY: preferences.reducedMotion
                             ? particle.y
                             : particleMotion.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: [particle.y, particle.y - 20],
-                              }),
+                              inputRange: [0, 1],
+                              outputRange: [particle.y, particle.y - 20],
+                            }),
                         },
                       ],
                     },
@@ -897,125 +1084,484 @@ export default function Breathing() {
                   },
                 ]}
               >
-                <View style={styles.energyShell}>
+                {/* Outer luminous core */}
+                <View
+                  style={{
+                    width: 150,
+                    height: 150,
+                    borderRadius: 100,
+                    borderWidth: 1,
+                    borderColor: "rgba(139,216,245,0.55)",
+                    backgroundColor: "rgba(75,145,201,0.10)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    shadowColor: "#65CFFF",
+                    shadowOpacity: 0.8,
+                    shadowRadius: 28,
+                    elevation: 18,
+                  }}
+                >
+                  {/* Inner orbital ring */}
+                  <View
+                    style={{
+                      position: "absolute",
+                      width: 126,
+                      height: 126,
+                      borderRadius: 70,
+                      borderWidth: 2,
+                      borderColor: "rgba(139,216,245,0.65)",
+                    }}
+                  />
+
+                  {/* Central energy nucleus */}
                   <LinearGradient
-                    colors={[
-                      "rgba(191,226,255,0.38)",
-                      "rgba(67,130,193,0.16)",
-                      "rgba(17,48,87,0.58)",
-                    ]}
-                    style={styles.energyShellGradient}
+                    colors={["#F0FCFF", "#8BD8F5", "#2876B8", "#102D55"]}
+                    locations={[0, 0.25, 0.7, 1]}
+                    style={{
+                      width: 94,
+                      height: 94,
+                      borderRadius: 55,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderWidth: 1.5,
+                      borderColor: "rgba(220,248,255,0.85)",
+                      overflow: "hidden",
+                      shadowColor: "#65CFFF",
+                      shadowOpacity: 1,
+                      shadowRadius: 22,
+                      elevation: 16,
+                    }}
                   >
-                    <View style={styles.energyInnerSphere}>
-                      <LinearGradient
-                        colors={["#EAF8FF", "#A7D8FF", "#5596D7", "#1E4D83"]}
-                        locations={[0, 0.25, 0.65, 1]}
-                        style={styles.energyInnerGradient}
-                      >
-                        <View style={styles.energyCore}>
-                          <LinearGradient
-                            colors={["#FFFFFF", "#D7F0FF", "#91CCFF"]}
-                            style={styles.energyCoreGradient}
-                          />
-                        </View>
+                    {/* Bright central energy point */}
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 20,
+                        backgroundColor: "#FFFFFF",
+                        opacity: 0.95,
+                        shadowColor: "#FFFFFF",
+                        shadowOpacity: 1,
+                        shadowRadius: 18,
+                        elevation: 15,
+                      }}
+                    />
 
-                        {!preferences.reducedMotion && (
-                          <Animated.View
-                            pointerEvents="none"
-                            style={[
-                              styles.energyHighlight,
-                              {
-                                transform: [
-                                  {
-                                    translateX: energyHighlightX,
-                                  },
-                                  {
-                                    translateY: energyHighlightY,
-                                  },
-                                ],
-                              },
-                            ]}
-                          />
-                        )}
-
-                        <View style={styles.energyLowerShade} />
-                      </LinearGradient>
-                    </View>
-
-                    <View style={styles.energyGlassReflection} />
+                    {/* Subtle surface reflection */}
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: 12,
+                        left: 22,
+                        width: 30,
+                        height: 13,
+                        borderRadius: 20,
+                        backgroundColor: "rgba(255,255,255,0.55)",
+                        transform: [{ rotate: "-35deg" }],
+                      }}
+                    />
                   </LinearGradient>
-                </View>
 
-                <View style={styles.energyRim} />
+                  {/* Small orbit markers */}
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 8,
+                      right: 27,
+                      width: 8,
+                      height: 8,
+                      borderRadius: 5,
+                      backgroundColor: "#FFFFFF",
+                      shadowColor: "#8BD8F5",
+                      shadowOpacity: 1,
+                      shadowRadius: 10,
+                      elevation: 8,
+                    }}
+                  />
+
+                  <View
+                    style={{
+                      position: "absolute",
+                      bottom: 18,
+                      left: 18,
+                      width: 6,
+                      height: 6,
+                      borderRadius: 4,
+                      backgroundColor: "#8BD8F5",
+                    }}
+                  />
+                </View>
               </Animated.View>
             </>
           )}
 
           {/* AURORA THEME */}
 
+          {/* BREATHING LOTUS THEME */}
+
           {preferences.orbTheme === "aurora" && (
-            <>
-              <Animated.View
-                style={[
-                  styles.auroraRibbon,
-                  {
-                    borderColor: "#72F5D0",
-                    transform: [
-                      {
-                        rotate: preferences.reducedMotion
-                          ? "0deg"
-                          : themeRotation,
-                      },
-                    ],
-                  },
-                ]}
+            <View
+              style={{
+                width: 280,
+                height: 280,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {/* Background aura */}
+              {/* Deep purple ambient atmosphere */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  width: 280,
+                  height: 280,
+                  borderRadius: 140,
+                  backgroundColor: "#32105F",
+                  opacity: 0.45,
+                }}
               />
 
+              {/* Breathing-responsive violet aura */}
               <Animated.View
-                style={[
-                  styles.auroraRibbon,
-                  styles.auroraRibbonTwo,
-                  {
-                    borderColor: "#A1A8FF",
-                    transform: [
-                      {
-                        rotate: preferences.reducedMotion
-                          ? "0deg"
-                          : reverseRotation,
-                      },
-                    ],
-                  },
-                ]}
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  width: 250,
+                  height: 250,
+                  borderRadius: 130,
+                  backgroundColor: "#B76BFF",
+                  opacity: glow.interpolate({
+                    inputRange: [0.25, 0.9],
+                    outputRange: [0.08, 0.24],
+                  }),
+                  shadowColor: "#C77BFF",
+                  shadowOpacity: 0.8,
+                  shadowRadius: 45,
+                  elevation: 16,
+                }}
               />
 
-              <Animated.View
-                style={[
-                  styles.auroraRibbon,
-                  styles.auroraRibbonThree,
-                  {
-                    borderColor: "#65D9F2",
-                    transform: [
-                      {
-                        rotate: preferences.reducedMotion
-                          ? "0deg"
-                          : themeRotation,
-                      },
-                    ],
-                  },
-                ]}
+              {/* Soft central lavender illumination */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  width: 190,
+                  height: 190,
+                  borderRadius: 100,
+                  backgroundColor: "#8052C8",
+                  opacity: 0.12,
+                }}
               />
 
-              <Animated.View
-                style={[styles.auroraCore, { transform: [{ scale }] }]}
+              {/* Outer decorative rings */}
+              <Svg
+                width={280}
+                height={280}
+                viewBox="0 0 280 280"
+                style={{ position: "absolute" }}
               >
-                <LinearGradient
-                  colors={["#D6FFF0", "#62DDBB", "#246E83"]}
-                  style={styles.auroraGradient}
-                >
-                  <View style={styles.auroraHighlight} />
-                </LinearGradient>
-              </Animated.View>
-            </>
+                <Circle
+                  cx="140"
+                  cy="140"
+                  r="126"
+                  fill="none"
+                  stroke="#D99AFF"
+                  strokeWidth="1"
+                  opacity="0.35"
+                />
+
+                <Circle
+                  cx="140"
+                  cy="140"
+                  r="116"
+                  fill="none"
+                  stroke="#FFB7E8"
+                  strokeWidth="1"
+                  opacity="0.2"
+                />
+              </Svg>
+
+              {/* Rear centre petal */}
+              <LotusPetal
+                gradientId="lotusTop"
+                path="M140 153 C103 111 105 54 140 12 C175 54 177 111 140 153Z"
+                transform={[{ scaleY: topPetalScale }]}
+              />
+
+              {/* Rear left petal */}
+              <LotusPetal
+                gradientId="lotusRearLeft"
+                path="M140 157 C78 130 55 86 59 47 C106 62 137 105 140 157Z"
+                transform={[
+                  { rotate: leftPetalRotation },
+                  { scale: leftPetalScale },
+                ]}
+              />
+
+              {/* Rear right petal */}
+              <LotusPetal
+                gradientId="lotusRearRight"
+                path="M140 157 C202 130 225 86 221 47 C174 62 143 105 140 157Z"
+                transform={[
+                  { rotate: rightPetalRotation },
+                  { scale: rightPetalScale },
+                ]}
+              />
+
+              {/* Middle left petal */}
+              <LotusPetal
+                gradientId="lotusMiddleLeft"
+                path="M133 172 C72 163 32 135 23 105 C75 103 117 132 133 172Z"
+                fillStart="#FFD9F5"
+                fillMiddle="#C47BFF"
+                fillEnd="#8052E8"
+                transform={[
+                  { rotate: middleLeftRotation },
+                  { scale: leftPetalScale },
+                ]}
+              />
+
+              {/* Middle right petal */}
+              <LotusPetal
+                gradientId="lotusMiddleRight"
+                path="M147 172 C208 163 248 135 257 105 C205 103 163 132 147 172Z"
+                fillStart="#FFD9F5"
+                fillMiddle="#C47BFF"
+                fillEnd="#8052E8"
+                transform={[
+                  { rotate: middleRightRotation },
+                  { scale: rightPetalScale },
+                ]}
+              />
+
+              {/* Front left petal */}
+              <LotusPetal
+                gradientId="lotusFrontLeft"
+                path="M140 190 C91 198 51 186 22 166 C67 148 112 160 140 190Z"
+                transform={[
+                  { rotate: leftPetalRotation },
+                  { scale: frontPetalScale },
+                ]}
+              />
+
+              {/* Front right petal */}
+              <LotusPetal
+                gradientId="lotusFrontRight"
+                path="M140 190 C189 198 229 186 258 166 C213 148 168 160 140 190Z"
+                transform={[
+                  { rotate: rightPetalRotation },
+                  { scale: frontPetalScale },
+                ]}
+              />
+
+              {/* Bottom central petal */}
+              <LotusPetal
+                gradientId="lotusBottom"
+                path="M140 194 C111 215 115 244 140 266 C165 244 169 215 140 194Z"
+                fillStart="#FFD9F5"
+                fillMiddle="#C47BFF"
+                fillEnd="#8052E8"
+                transform={[{ scaleY: bottomPetalScale }]}
+              />
+
+              {/* Petal veins and floating particles */}
+              <Svg
+                width={280}
+                height={280}
+                viewBox="0 0 280 280"
+                style={{ position: "absolute" }}
+              >
+                <Path
+                  d="M140 153 Q140 90 140 20"
+                  stroke="#FFF0FF"
+                  strokeWidth="1.2"
+                  opacity="0.55"
+                  fill="none"
+                />
+
+                <Path
+                  d="M135 171 Q93 119 62 51"
+                  stroke="#FFF0FF"
+                  strokeWidth="1"
+                  opacity="0.45"
+                  fill="none"
+                />
+
+                <Path
+                  d="M145 171 Q187 119 218 51"
+                  stroke="#FFF0FF"
+                  strokeWidth="1"
+                  opacity="0.45"
+                  fill="none"
+                />
+
+                <Path
+                  d="M140 190 Q80 169 25 107"
+                  stroke="#FFF0FF"
+                  strokeWidth="1"
+                  opacity="0.4"
+                  fill="none"
+                />
+
+                <Path
+                  d="M140 190 Q200 169 255 107"
+                  stroke="#FFF0FF"
+                  strokeWidth="1"
+                  opacity="0.4"
+                  fill="none"
+                />
+
+                {[
+                  [35, 55, 2.5],
+                  [52, 91, 1.8],
+                  [235, 48, 2.5],
+                  [224, 91, 1.8],
+                  [27, 143, 2],
+                  [253, 135, 2.2],
+                  [55, 218, 2.5],
+                  [224, 225, 2],
+                  [88, 35, 1.5],
+                  [194, 29, 1.5],
+                ].map(([x, y, r], index) => (
+                  <AnimatedCircle
+                    key={index}
+                    cx={x}
+                    cy={particleMotion.interpolate({
+                      inputRange: [0, 0.5, 1],
+                      outputRange:
+                        index % 2 === 0
+                          ? [
+                            y + (1.5 + (index % 3)),
+                            y - (1.5 + (index % 3)),
+                            y + (1.5 + (index % 3)),
+                          ]
+                          : [
+                            y - (1.5 + (index % 3)),
+                            y + (1.5 + (index % 3)),
+                            y - (1.5 + (index % 3)),
+                          ],
+                    })}
+                    r={r}
+                    fill="#FFD9FF"
+                    opacity={particleOpacity}
+                  />
+                ))}
+              </Svg>
+
+              {/* Stationary golden centre */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  width: 106,
+                  height: 106,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {/* Warm golden outer halo */}
+                <Animated.View
+                  style={{
+                    position: "absolute",
+                    width: 122,
+                    height: 122,
+                    borderRadius: 61,
+                    backgroundColor: "#FFCA91",
+                    opacity: glow.interpolate({
+                      inputRange: [0.25, 0.9],
+                      outputRange: [0.12, 0.3],
+                    }),
+                    shadowColor: "#FFC078",
+                    shadowOpacity: 0.85,
+                    shadowRadius: 28,
+                    elevation: 20,
+                  }}
+                />
+
+                {/* Inner rose-gold glow */}
+                <View
+                  style={{
+                    position: "absolute",
+                    width: 106,
+                    height: 106,
+                    borderRadius: 55,
+                    backgroundColor: "#FFC3DB",
+                    opacity: 0.2,
+                    shadowColor: "#FFD3E7",
+                    shadowOpacity: 1,
+                    shadowRadius: 18,
+                    elevation: 12,
+                  }}
+                />
+
+                <Svg width={106} height={106} viewBox="0 0 106 106">
+                  <Defs>
+                    <SvgGradient
+                      id="lotusGoldenCentre"
+                      x1="0"
+                      y1="0"
+                      x2="0.5"
+                      y2="1"
+                    >
+                      <Stop offset="0" stopColor="#FFF9E8" />
+                      <Stop offset="0.25" stopColor="#FFE0B8" />
+                      <Stop offset="0.55" stopColor="#FFC0C9" />
+                      <Stop offset="1" stopColor="#E98ACB" />
+                    </SvgGradient>
+                  </Defs>
+
+                  <Circle
+                    cx="53"
+                    cy="53"
+                    r="46"
+                    fill="url(#lotusGoldenCentre)"
+                    stroke="#FFE9EF"
+                    strokeWidth="2"
+                  />
+
+                  {/* Soft golden highlight */}
+                  <Circle
+                    cx="38"
+                    cy="34"
+                    r="10"
+                    fill="#FFFFFF"
+                    opacity="0.18"
+                  />
+
+                  <Circle
+                    cx="53"
+                    cy="53"
+                    r="38"
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="1"
+                    opacity="0.5"
+                  />
+
+                  {/* Breathing lungs symbol */}
+                  <Path
+                    d="
+            M53 32 L53 68
+            M49 43
+            C39 36 32 39 26 49
+            C20 58 18 72 24 75
+            C32 79 42 69 49 59
+            M57 43
+            C67 36 74 39 80 49
+            C86 58 88 72 82 75
+            C74 79 64 69 57 59
+          "
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </Svg>
+              </View>
+            </View>
           )}
 
           {/* RIPPLE THEME */}
@@ -1035,13 +1581,13 @@ export default function Breathing() {
                           scale: preferences.reducedMotion
                             ? 0.85 + index * 0.3
                             : particleMotion.interpolate({
-                                inputRange: [0, 0.5, 1],
-                                outputRange: [
-                                  0.65 + index * 0.25,
-                                  1.15 + index * 0.25,
-                                  1.65 + index * 0.25,
-                                ],
-                              }),
+                              inputRange: [0, 0.5, 1],
+                              outputRange: [
+                                0.65 + index * 0.25,
+                                1.15 + index * 0.25,
+                                1.65 + index * 0.25,
+                              ],
+                            }),
                         },
                       ],
                     },
